@@ -1,5 +1,5 @@
 name: RwPanel
-version: 1.0.0
+version: 1.1.0
 main: ru.rw.panel.RwPanel
 api-version: '1.21'
 softdepend: [LuckPerms, PlayerPoints]
@@ -10,3 +10,4 @@ commands:
 permissions:
   rwpanel.use:
     default: op
+    
