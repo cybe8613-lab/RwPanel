@@ -1,0 +1,9 @@
+# Картинка меню из ресурспака. Если РП не установлен — поставь false
+resourcepack-gui: true
+commands:
+  donate: "lp user {player} parent add {group}"
+  rillik: "p give {player} {amount} -s"
+  case: "cases give {player} {case} {amount}"
+abuse-seconds: 120
+donates: [default, dragon, cobra, dhelper, pegas, diablo, admin, owner, curator, sponsor, dadmin, angel]
+cases: [really, domer, donateitems, donate, money, prefix, kits]
