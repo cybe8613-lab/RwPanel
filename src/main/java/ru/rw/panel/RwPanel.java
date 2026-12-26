@@ -1,7 +1,10 @@
 package ru.rw.panel;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.key.Key;
+import net.kyori.adventure.sound.Sound;
+import net.kyori.adventure.title.Title;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -16,6 +19,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -45,6 +49,9 @@ public class RwPanel extends JavaPlugin implements Listener {
     private final Map<UUID, Pending> input = new ConcurrentHashMap<>();
     private BukkitTask abuse;
     private int left;
+    private int total;
+    private String executor;
+    private BossBar bar;
 
     @Override
     public void onEnable() {
@@ -55,6 +62,7 @@ public class RwPanel extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (abuse != null) abuse.cancel();
+        if (bar != null) Bukkit.getOnlinePlayers().forEach(p -> p.hideBossBar(bar));
     }
 
     @Override
@@ -136,7 +144,7 @@ public class RwPanel extends JavaPlugin implements Listener {
                             "Админ абьюз: " + (on ? "ВКЛ" : "ВЫКЛ"), on ? NamedTextColor.GREEN : NamedTextColor.RED,
                             "Всем по 1 риллику в секунду", "Нажми, чтобы переключить"),
                     e -> {
-                        if (abuse == null) startAbuse(); else stopAbuse();
+                        if (abuse == null) startAbuse(p.getName()); else stopAbuse();
                         players(p, title, page, pick, true);
                     });
         }
@@ -179,15 +187,25 @@ public class RwPanel extends JavaPlugin implements Listener {
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
     }
 
-    private void startAbuse() {
-        left = getConfig().getInt("abuse-seconds", 120);
-        Bukkit.broadcast(text("АДМИН АБЬЮЗ включён! Всем по 1 риллику в секунду!", NamedTextColor.GOLD));
+    private void startAbuse(String name) {
+        executor = name;
+        total = Math.max(1, getConfig().getInt("abuse-seconds", 120));
+        left = total;
+        bar = BossBar.bossBar(barName(), 1f, BossBar.Color.PURPLE, BossBar.Overlay.PROGRESS);
+        for (Player t : Bukkit.getOnlinePlayers()) t.showBossBar(bar);
+        announce(text("АДМИН АБЬЮЗ!", NamedTextColor.GOLD),
+                text("Начался админ абьюз!", NamedTextColor.YELLOW), "entity.player.levelup");
         abuse = Bukkit.getScheduler().runTaskTimer(this, () -> {
             for (Player t : Bukkit.getOnlinePlayers()) {
                 run("rillik", t.getName(), "{amount}", "1");
-                t.sendActionBar(text("+1 риллик | осталось " + (left - 1) + " сек", NamedTextColor.GOLD));
+                t.sendActionBar(text("+1 риллик", NamedTextColor.GOLD));
             }
-            if (--left <= 0) stopAbuse();
+            if (--left <= 0) {
+                stopAbuse();
+                return;
+            }
+            bar.name(barName());
+            bar.progress((float) left / total);
         }, 20L, 20L);
     }
 
@@ -195,7 +213,29 @@ public class RwPanel extends JavaPlugin implements Listener {
         if (abuse == null) return;
         abuse.cancel();
         abuse = null;
-        Bukkit.broadcast(text("Админ абьюз закончился.", NamedTextColor.RED));
+        for (Player t : Bukkit.getOnlinePlayers()) t.hideBossBar(bar);
+        bar = null;
+        announce(text("АДМИН АБЬЮЗ", NamedTextColor.RED),
+                text("Закончился админ абьюз!", NamedTextColor.GRAY), "block.beacon.deactivate");
+    }
+
+    private Component barName() {
+        return text(String.format("Админ Абьюз | запустил %s | осталось %d:%02d", executor, left / 60, left % 60),
+                NamedTextColor.GOLD);
+    }
+
+    private void announce(Component title, Component subtitle, String soundName) {
+        Sound sound = Sound.sound(Key.key(soundName), Sound.Source.MASTER, 1f, 1f);
+        for (Player t : Bukkit.getOnlinePlayers()) {
+            t.showTitle(Title.title(title, subtitle));
+            t.playSound(sound, Sound.Emitter.self());
+        }
+        Bukkit.broadcast(subtitle);
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        if (bar != null) e.getPlayer().showBossBar(bar);
     }
 
     @EventHandler
