@@ -1,0 +1,12 @@
+name: RwPanel
+version: 1.0.0
+main: ru.rw.panel.RwPanel
+api-version: '1.21'
+softdepend: [LuckPerms, PlayerPoints]
+commands:
+  panel:
+    description: Админ-панель
+    permission: rwpanel.use
+permissions:
+  rwpanel.use:
+    default: op
